@@ -111,3 +111,22 @@ def test_wait_wakes_early_only_for_new_messages(config):
     started = time.monotonic()
     assert stop.wait(5.0, wake=wake, min_seconds=0.2) is False
     assert 0.2 <= time.monotonic() - started < 2.0
+
+
+def test_long_min_interval_does_not_delay_messages(monkeypatch, tmp_path):
+    # Seltene eigene Zyklen sollen step nicht in den Timeout treiben: Nachrichten wecken weiter nach 5 s.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("WAKE_MIN_SECONDS", raising=False)
+    monkeypatch.setenv("MIN_INTERVAL_SECONDS", "300")
+    monkeypatch.setenv("MAX_INTERVAL_SECONDS", "300")
+    config = unikin.load_config()
+    assert config.min_interval == 300
+    assert config.wake_min_interval == unikin.DEFAULT_WAKE_MIN_SECONDS
+
+    monkeypatch.setenv("WAKE_MIN_SECONDS", "0")
+    assert unikin.load_config().wake_min_interval == 0
+
+    # Nie später als ein eigener Zyklus: höchstens MIN_INTERVAL_SECONDS.
+    monkeypatch.setenv("MIN_INTERVAL_SECONDS", "2")
+    monkeypatch.setenv("WAKE_MIN_SECONDS", "60")
+    assert unikin.load_config().wake_min_interval == 2
