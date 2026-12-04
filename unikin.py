@@ -63,6 +63,9 @@ DEFAULT_FOREIGN_COOLDOWN_SECONDS = 1200.0
 DEFAULT_LMSTUDIO_LOG_DIR = Path("~/.lmstudio/server-logs")
 # Während einer Pause prüft der Loop spätestens so oft, ob sie verlängert wurde oder vorbei ist.
 PAUSE_CHECK_SECONDS = 60.0
+# Frühestens so lange nach einem Zyklus weckt eine neue Nachricht (oder eine fremde Anfrage) den Loop,
+# auch wenn MIN_INTERVAL_SECONDS die eigenen Zyklen viel seltener macht.
+DEFAULT_WAKE_MIN_SECONDS = 5.0
 
 
 @dataclass
@@ -90,6 +93,8 @@ class AgentConfig:
     # Pause, wenn andere Anwendungen LM Studio nutzen (erkannt im Serverlog); 0 = aus.
     foreign_request_cooldown: float = DEFAULT_FOREIGN_COOLDOWN_SECONDS
     lmstudio_log_dir: Path = DEFAULT_LMSTUDIO_LOG_DIR
+    # Frühestens so lange nach einem Zyklus weckt eine neue Nachricht den Loop; höchstens min_interval.
+    wake_min_interval: float = DEFAULT_WAKE_MIN_SECONDS
 
 
 class GracefulExit:
@@ -162,6 +167,10 @@ def load_config() -> AgentConfig:
     if max_interval < min_interval:
         max_interval = min_interval
     default_interval = max(min_interval, min(default_interval, max_interval))
+    # Nachrichten sollen nie länger warten als eigene Zyklen: höchstens min_interval.
+    wake_min_interval = min(
+        min_interval, max(0.0, to_float(os.getenv("WAKE_MIN_SECONDS"), DEFAULT_WAKE_MIN_SECONDS))
+    )
 
     return AgentConfig(
         openai_base_url=os.getenv("OPENAI_BASE_URL", "http://localhost:1234/v1"),
@@ -189,6 +198,7 @@ def load_config() -> AgentConfig:
             0.0, to_float(os.getenv("FOREIGN_REQUEST_COOLDOWN_SECONDS"), DEFAULT_FOREIGN_COOLDOWN_SECONDS)
         ),
         lmstudio_log_dir=Path(os.getenv("LMSTUDIO_LOG_DIR") or DEFAULT_LMSTUDIO_LOG_DIR).expanduser(),
+        wake_min_interval=wake_min_interval,
     )
 
 
@@ -1299,10 +1309,12 @@ def run_agent() -> None:
             save_memory(config, state)
             wait_seconds = max(1.0, fallback_interval)
 
+        # MIN_INTERVAL_SECONDS bremst nur die eigenen Zyklen; eine neue Nachricht weckt schon nach
+        # WAKE_MIN_SECONDS, damit step nicht in seinen Timeout läuft.
         exit_flag.wait(
             wait_seconds,
             wake=partial(wake_up, config, seen_ids, guard),
-            min_seconds=config.min_interval,
+            min_seconds=config.wake_min_interval,
         )
 
 

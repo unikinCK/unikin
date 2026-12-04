@@ -56,6 +56,8 @@ UNIKIN_MISSION=Kontinuierliche reflektierte Arbeit in kleinen Schritten. Baue au
 MIN_INTERVAL_SECONDS=5
 MAX_INTERVAL_SECONDS=300
 DEFAULT_INTERVAL_SECONDS=30
+# Neue Nachrichten wecken den Loop frühestens so lange nach einem Zyklus (höchstens MIN_INTERVAL_SECONDS)
+WAKE_MIN_SECONDS=5
 
 MEMORY_FILE=memory/unikin_state.json
 LOG_FILE=logs/unikin.log
@@ -77,7 +79,7 @@ RELATED_MEMORY_HITS=3
 
 ### Inbox
 
-Jede Nachricht liegt als eigene Datei in `memory/inbox/`. Eine neue Nachricht weckt den wartenden Loop sofort, frühestens aber `MIN_INTERVAL_SECONDS` nach dem letzten Zyklus; steckt er gerade in einem Modellaufruf, ist sie im Zyklus danach dran. Pro Zyklus liest Unikin bis zu fünf Nachrichten (je höchstens 4000 Zeichen) im Prompt-Feld `inbox` und antwortet im Feld `reply`.
+Jede Nachricht liegt als eigene Datei in `memory/inbox/`. Eine neue Nachricht weckt den wartenden Loop sofort, frühestens aber `WAKE_MIN_SECONDS` (Standard 5, höchstens `MIN_INTERVAL_SECONDS`) nach dem letzten Zyklus, auch wenn ein großes `MIN_INTERVAL_SECONDS` die eigenen Zyklen selten macht; steckt er gerade in einem Modellaufruf, ist sie im Zyklus danach dran. Pro Zyklus liest Unikin bis zu fünf Nachrichten (je höchstens 4000 Zeichen) im Prompt-Feld `inbox` und antwortet im Feld `reply`.
 
 Nachrichten und Antwort landen im Journal-Eintrag des Zyklus (`inbox`, `inbox_ids`, `reply`); erst danach wird die Datei gelöscht. Ist LM Studio nicht erreichbar, bleibt die Nachricht liegen und kommt im nächsten Zyklus erneut. Läuft der Loop gar nicht, liefert `step` nach `timeout_seconds` den Status `pending`. Unlesbare Dateien werden als `.rejected` beiseitegelegt.
 
